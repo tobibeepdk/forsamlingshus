@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f6fed" />
+  <title>Forsamlingshus Booking</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #dbe3ef;
+      --primary: #2f6fed;
+      --danger: #c62828;
+      --ok: #117a37;
+      --warn: #b26a00;
+      --free-bg: #eef9f0;
+      --free-text: #0e5b28;
+      --booked-bg: #fff0f0;
+      --booked-text: #8a1d1d;
+      --paid-bg: #dbf5e4;
+      --unpaid-bg: #fff2d6;
+      --member-bg: #eef4ff;
+      --friend-bg: #f4eefe;
+      --shadow: 0 10px 28px rgba(31,41,55,.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px;
+      padding-bottom: 48px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .titlebox h1 {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+    .titlebox p {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button, .button {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--primary);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      font: inherit;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button.secondary, .button.secondary {
+      background: white;
+      color: var(--text);
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+    button.danger { background: var(--danger); }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 16px;
+    }
+    .left-column, .right-column {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-header h2, .card-header h3, .card-header strong {
+      margin: 0;
+    }
+    .calendar-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .calendar {
+      padding: 12px;
+    }
+    .legend {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 0 12px 12px;
+    }
+    .weekday-row, .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .weekday {
+      text-align: center;
+      font-size: .8rem;
+      color: var(--muted);
+      padding: 6px 0;
+      font-weight: 700;
+    }
+    .day {
+      min-height: 92px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: white;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .day.other { opacity: .45; }
+    .day.today { outline: 2px solid var(--primary); }
+    .day.selected { box-shadow: inset 0 0 0 2px var(--primary); }
+    .day.free { background: var(--free-bg); }
+    .day.booked { background: var(--booked-bg); }
+    .day-number {
+      font-weight: 700;
+      font-size: .95rem;
+    }
+    .day-status {
+      margin-top: auto;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+    .day.free .day-status { color: var(--free-text); }
+    .day.booked .day-status { color: var(--booked-text); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: .72rem;
+      font-weight: 700;
+    }
+    .badge.free { background: var(--free-bg); color: var(--free-text); }
+    .badge.booked { background: var(--booked-bg); color: var(--booked-text); }
+    .badge.paid { background: var(--paid-bg); color: var(--ok); }
+    .badge.unpaid { background: var(--unpaid-bg); color: var(--warn); }
+    .badge.member { background: var(--member-bg); color: #284680; }
+    .badge.friend { background: var(--friend-bg); color: #6934b3; }
+    .section-body, form { padding: 16px; }
+    .muted { color: var(--muted); }
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    label { font-weight: 700; }
+    input, textarea, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      font: inherit;
+      background: white;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .checks {
+      display: grid;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .checkrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .checkrow input { width: auto; }
+    .form-actions, .tool-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .booking-list, .upcoming-list, .search-results {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+    }
+    .booking-item, .upcoming-item, .search-item {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+      background: white;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .row .left { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .small { font-size: .9rem; }
+    .tiny { font-size: .78rem; }
+    .empty {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+    .install-tip {
+      padding: 12px 16px;
+      background: #eef4ff;
+      border-top: 1px solid var(--line);
+      color: #284680;
+      font-size: .9rem;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 16px;
+      border-top: 1px solid var(--line);
+      background: #fafcff;
+    }
+    .stat {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .stat .label { font-size: .8rem; color: var(--muted); }
+    .stat .value { font-size: 1.1rem; font-weight: 800; margin-top: 4px; }
+    .month-block {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .month-block:first-child {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
+    }
+    .print-sheet { display: none; }
+    @media (max-width: 1050px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .field-grid, .stats { grid-template-columns: 1fr 1fr; }
+      .day { min-height: 74px; }
+    }
+    @media print {
+      body { background: white; }
+      .app > *:not(.print-sheet) { display: none !important; }
+      .print-sheet { display: block; }
+      .print-sheet h1 { margin: 0 0 8px; }
+      .print-sheet h2 { margin: 18px 0 8px; }
+      .print-sheet table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .print-sheet th, .print-sheet td {
+        border: 1px solid #999;
+        padding: 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="titlebox">
+        <h1>Forsamlingshus Booking</h1>
+        <p>Offline bookingoversigt til iPhone og iPad</p>
+      </div>
+      <div class="actions">
+        <button id="printBtn" class="secondary">Eksport til PDF / print</button>
+        <button id="exportBtn" class="secondary">Eksportér data</button>
+        <label class="button secondary" for="importInput">Importér data</label>
+        <input id="importInput" type="file" accept="application/json" hidden />
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="left-column">
+        <section class="card">
+          <div class="card-header">
+            <div class="calendar-head">
+              <button id="prevMonth" class="secondary">←</button>
+              <h2 id="monthLabel"></h2>
+              <button id="nextMonth" class="secondary">→</button>
+            </div>
+            <button id="todayBtn" class="secondary">I dag</button>
+          </div>
+          <div class="legend">
+            <span class="badge free">Ledig</span>
+            <span class="badge booked">Fuldt booket</span>
+            <span class="badge paid">Alt betalt</span>
+            <span class="badge unpaid">Mangler betaling</span>
+          </div>
+          <div class="calendar">
+            <div class="weekday-row" id="weekdayRow"></div>
+            <div class="days" id="daysGrid"></div>
+          </div>
+          <div class="stats" id="monthStats"></div>
+          <div class="install-tip">Tip: Åbn siden i Safari på iPhone/iPad og vælg “Føj til hjemmeskærm” for at bruge den som app.</div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <strong>Find booking</strong>
+          </div>
+          <div class="section-body">
+            <div class="field-grid">
+              <div class="field">
+                <label for="searchName">Søg på navn</label>
+                <input type="text" id="searchName" placeholder="Skriv navn eller del af navn" />
+              </div>
+              <div class="field">
+                <label for="filterType">Filter</label>
+                <select id="filterType">
+                  <option value="all">Alle</option>
+                  <option value="friends">Kun venner</option>
+                  <option value="members">Kun medlemmer</option>
+                  <option value="unpaid">Kun ikke betalt</option>
+                  <option value="paid">Kun betalt</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="search-results" id="searchResults"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <strong>Månedsliste over kommende bookinger</strong>
+          </div>
+          <div class="upcoming-list" id="upcomingList"></div>
+        </section>
+      </div>
+
+      <div class="right-column">
+        <section class="card">
+          <div class="card-header">
+            <strong>Valgt dato</strong>
+            <span id="selectedDateLabel" class="muted"></span>
+          </div>
+          <div class="section-body" id="selectedSummary"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><strong>Ny eller redigér booking</strong></div>
+          <form id="bookingForm">
+            <div class="field">
+              <label for="bookingDate">Dato</label>
+              <input type="date" id="bookingDate" required />
+            </div>
+            <div class="field">
+              <label for="name">Navn</label>
+              <input type="text" id="name" placeholder="F.eks. Anne Jensen" required />
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="phone">Telefon / kontakt</label>
+                <input type="text" id="phone" placeholder="F.eks. 12 34 56 78" />
+              </div>
+              <div class="field">
+                <label for="price">Pris (kr.)</label>
+                <input type="number" id="price" min="0" step="0.01" placeholder="F.eks. 1500" />
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="paidAmount">Betalt beløb (kr.)</label>
+                <input type="number" id="paidAmount" min="0" step="0.01" placeholder="F.eks. 500" />
+              </div>
+              <div class="field">
+                <label for="paymentStatus">Betalingsstatus</label>
+                <select id="paymentStatus">
+                  <option value="auto">Automatisk ud fra beløb</option>
+                  <option value="paid">Marker som betalt</option>
+                  <option value="unpaid">Marker som ikke betalt</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="note">Bemærkning</label>
+              <textarea id="note" placeholder="F.eks. fødselsdag, nøgler udleveret, antal personer"></textarea>
+            </div>
+            <div class="checks">
+              <label class="checkrow"><input type="checkbox" id="friend" /> Er ven</label>
+              <label class="checkrow"><input type="checkbox" id="member" /> Har kolonihavehus / medlem</label>
+            </div>
+            <div class="form-actions">
+              <button type="submit">Gem booking</button>
+              <button type="button" id="clearForm" class="secondary">Ryd formular</button>
+              <button type="button" id="deleteBooking" class="danger" style="display:none;">Slet booking</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><strong>Bookinger på valgt dato</strong></div>
+          <div class="booking-list" id="bookingList"></div>
+        </section>
+      </div>
+    </div>
+
+    <p class="footer-note">Data gemmes kun lokalt på denne enhed/browser. Brug eksport/import som backup, hvis du vil flytte eller sikre data.</p>
+
+    <section class="print-sheet" id="printSheet"></section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'forsamlingshus-bookings-v2';
+    let bookings = loadBookings();
+    let currentMonth = new Date();
+    currentMonth.setDate(1);
+    let selectedDate = toISODate(new Date());
+    let editingId = null;
+
+    const daysGrid = document.getElementById('daysGrid');
+    const monthLabel = document.getElementById('monthLabel');
+    const weekdayRow = document.getElementById('weekdayRow');
+    const selectedDateLabel = document.getElementById('selectedDateLabel');
+    const selectedSummary = document.getElementById('selectedSummary');
+    const bookingList = document.getElementById('bookingList');
+    const bookingForm = document.getElementById('bookingForm');
+    const deleteBookingBtn = document.getElementById('deleteBooking');
+    const monthStats = document.getElementById('monthStats');
+    const searchResults = document.getElementById('searchResults');
+    const upcomingList = document.getElementById('upcomingList');
+    const printSheet = document.getElementById('printSheet');
+
+    const weekdays = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
+    weekdayRow.innerHTML = weekdays.map(d => `<div class="weekday">${d}</div>`).join('');
+
+    document.getElementById('prevMonth').addEventListener('click', () => {
+      currentMonth.setMonth(currentMonth.getMonth() - 1);
+      render();
+    });
+    document.getElementById('nextMonth').addEventListener('click', () => {
+      currentMonth.setMonth(currentMonth.getMonth() + 1);
+      render();
+    });
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      currentMonth = new Date();
+      currentMonth.setDate(1);
+      selectedDate = toISODate(new Date());
+      render();
+      prefillFormForDate(selectedDate);
+    });
+    document.getElementById('clearForm').addEventListener('click', resetForm);
+    document.getElementById('printBtn').addEventListener('click', () => {
+      renderPrintSheet();
+      window.print();
+    });
+    document.getElementById('searchName').addEventListener('input', renderSearchResults);
+    document.getElementById('filterType').addEventListener('change', () => {
+      renderSearchResults();
+      renderUpcomingList();
+    });
+
+    deleteBookingBtn.addEventListener('click', () => {
+      if (!editingId) return;
+      bookings = bookings.filter(b => b.id !== editingId);
+      saveBookings();
+      resetForm();
+      render();
+    });
+
+    bookingForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const price = parseNumber(document.getElementById('price').value);
+      const paidAmount = parseNumber(document.getElementById('paidAmount').value);
+      const paymentStatus = document.getElementById('paymentStatus').value;
+      const paid = paymentStatus === 'paid' ? true : paymentStatus === 'unpaid' ? false : inferPaid(price, paidAmount);
+
+      const booking = {
+        id: editingId || crypto.randomUUID(),
+        date: document.getElementById('bookingDate').value,
+        name: document.getElementById('name').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        note: document.getElementById('note').value.trim(),
+        price,
+        paidAmount,
+        paid,
+        friend: document.getElementById('friend').checked,
+        member: document.getElementById('member').checked,
+        updatedAt: new Date().toISOString()
+      };
+      if (!booking.date || !booking.name) return;
+      const existingIndex = bookings.findIndex(b => b.id === booking.id);
+      if (existingIndex >= 0) bookings[existingIndex] = booking;
+      else bookings.push(booking);
+      bookings.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+      saveBookings();
+      selectedDate = booking.date;
+      currentMonth = new Date(booking.date + 'T12:00:00');
+      currentMonth.setDate(1);
+      resetForm(false);
+      render();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = { exportedAt: new Date().toISOString(), bookings };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `forsamlingshus-bookinger-${toISODate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById('importInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        const imported = Array.isArray(json.bookings) ? json.bookings : Array.isArray(json) ? json : null;
+        if (!imported) throw new Error('Ugyldigt format');
+        bookings = imported.filter(validBookingShape).map(normalizeBooking);
+        saveBookings();
+        resetForm();
+        render();
+        alert('Data er importeret.');
+      } catch {
+        alert('Kunne ikke importere filen.');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    function render() {
+      renderCalendar();
+      renderSelectedDate();
+      renderBookingList();
+      renderMonthStats();
+      renderSearchResults();
+      renderUpcomingList();
+    }
+
+    function renderCalendar() {
+      const y = currentMonth.getFullYear();
+      const m = currentMonth.getMonth();
+      monthLabel.textContent = currentMonth.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' });
+      const firstDay = new Date(y, m, 1);
+      let startIndex = firstDay.getDay();
+      startIndex = startIndex === 0 ? 6 : startIndex - 1;
+      const calendarStart = new Date(y, m, 1 - startIndex);
+      daysGrid.innerHTML = '';
+
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(calendarStart);
+        d.setDate(calendarStart.getDate() + i);
+        const iso = toISODate(d);
+        const inMonth = d.getMonth() === m;
+        const items = bookingsForDate(iso);
+        const booked = items.length > 0;
+        const fullyPaid = booked && items.every(x => x.paid);
+        const div = document.createElement('button');
+        div.type = 'button';
+        div.className = 'day' +
+          (!inMonth ? ' other' : '') +
+          (iso === toISODate(new Date()) ? ' today' : '') +
+          (iso === selectedDate ? ' selected' : '') +
+          (booked ? ' booked' : ' free');
+
+        div.innerHTML = `
+          <div class="day-number">${d.getDate()}</div>
+          ${booked ? `<span class="badge booked">Fuldt booket</span>` : `<span class="badge free">Ledig</span>`}
+          ${booked ? (fullyPaid ? `<span class="badge paid">Alt betalt</span>` : `<span class="badge unpaid">Mangler betaling</span>`) : ''}
+          <div class="day-status">${booked ? `${items.length} booking${items.length > 1 ? 'er' : ''}` : 'Kan bookes'}</div>
+        `;
+        div.addEventListener('click', () => {
+          selectedDate = iso;
+          if (!inMonth) {
+            currentMonth = new Date(d);
+            currentMonth.setDate(1);
+          }
+          render();
+          prefillFormForDate(selectedDate);
+        });
+        daysGrid.appendChild(div);
+      }
+    }
+
+    function renderMonthStats() {
+      const y = currentMonth.getFullYear();
+      const m = currentMonth.getMonth();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      let bookedDays = 0;
+      let unpaidDays = 0;
+      let totalRevenue = 0;
+      let totalPaid = 0;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = toISODate(new Date(y, m, day));
+        const items = bookingsForDate(iso);
+        if (items.length) {
+          bookedDays++;
+          if (items.some(x => !x.paid)) unpaidDays++;
+        }
+      }
+      const monthBookings = bookings.filter(b => {
+        const d = new Date(b.date + 'T12:00:00');
+        return d.getFullYear() === y && d.getMonth() === m;
+      });
+      monthBookings.forEach(b => {
+        totalRevenue += Number(b.price || 0);
+        totalPaid += Number(b.paidAmount || 0);
+      });
+      const freeDays = daysInMonth - bookedDays;
+      monthStats.innerHTML = `
+        <div class="stat"><div class="label">Ledige dage</div><div class="value">${freeDays}</div></div>
+        <div class="stat"><div class="label">Bookede dage</div><div class="value">${bookedDays}</div></div>
+        <div class="stat"><div class="label">Dage m. manglende betaling</div><div class="value">${unpaidDays}</div></div>
+        <div class="stat"><div class="label">Pris / betalt</div><div class="value">${formatCurrency(totalRevenue)} / ${formatCurrency(totalPaid)}</div></div>
+      `;
+    }
+
+    function renderSelectedDate() {
+      selectedDateLabel.textContent = formatDate(selectedDate);
+      const items = bookingsForDate(selectedDate);
+      if (!items.length) {
+        selectedSummary.innerHTML = `<p class="muted">Ingen booking på denne dato. Datoen er <strong>ledig</strong>.</p>`;
+        return;
+      }
+      const paidCount = items.filter(x => x.paid).length;
+      const unpaidCount = items.length - paidCount;
+      const memberCount = items.filter(x => x.member).length;
+      const friendCount = items.filter(x => x.friend).length;
+      const totalPrice = items.reduce((sum, x) => sum + Number(x.price || 0), 0);
+      const totalPaid = items.reduce((sum, x) => sum + Number(x.paidAmount || 0), 0);
+      selectedSummary.innerHTML = `
+        <div class="row"><div class="left"><span class="badge booked">Fuldt booket</span><span class="badge paid">${paidCount} betalt</span>${unpaidCount ? `<span class="badge unpaid">${unpaidCount} ikke betalt</span>` : ''}</div></div>
+        <p class="small">Medlemmer/kolonihavehus: <strong>${memberCount}</strong><br>Venner: <strong>${friendCount}</strong><br>Pris i alt: <strong>${formatCurrency(totalPrice)}</strong><br>Betalt i alt: <strong>${formatCurrency(totalPaid)}</strong></p>
+      `;
+    }
+
+    function renderBookingList() {
+      const items = bookingsForDate(selectedDate);
+      bookingList.innerHTML = '';
+      if (!items.length) {
+        bookingList.innerHTML = `<div class="empty">Ingen bookinger på ${formatDate(selectedDate)}.</div>`;
+        return;
+      }
+      items.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'booking-item';
+        el.innerHTML = bookingCardMarkup(item, true);
+        el.querySelector('.edit-btn').addEventListener('click', () => editBooking(item.id));
+        bookingList.appendChild(el);
+      });
+    }
+
+    function renderSearchResults() {
+      const nameQuery = document.getElementById('searchName').value.trim().toLowerCase();
+      const filterType = document.getElementById('filterType').value;
+      const matches = filteredBookings(filterType).filter(item => !nameQuery || item.name.toLowerCase().includes(nameQuery));
+      searchResults.innerHTML = '';
+      if (!matches.length) {
+        searchResults.innerHTML = `<div class="empty">Ingen bookinger matcher søgningen.</div>`;
+        return;
+      }
+      matches.slice(0, 50).forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'search-item';
+        el.innerHTML = bookingCardMarkup(item, false);
+        el.querySelector('.open-date-btn').addEventListener('click', () => {
+          selectedDate = item.date;
+          currentMonth = new Date(item.date + 'T12:00:00');
+          currentMonth.setDate(1);
+          render();
+          editBooking(item.id);
+        });
+        searchResults.appendChild(el);
+      });
+    }
+
+    function renderUpcomingList() {
+      const filterType = document.getElementById('filterType').value;
+      const today = toISODate(new Date());
+      const future = filteredBookings(filterType)
+        .filter(b => b.date >= today)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+      upcomingList.innerHTML = '';
+      if (!future.length) {
+        upcomingList.innerHTML = `<div class="empty">Ingen kommende bookinger.</div>`;
+        return;
+      }
+      const grouped = groupByMonth(future);
+      grouped.forEach(group => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'month-block';
+        wrapper.innerHTML = `<strong>${group.label}</strong>`;
+        group.items.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'upcoming-item';
+          card.innerHTML = `
+            <div class="row">
+              <div class="left"><strong>${escapeHtml(item.name)}</strong><span class="badge ${item.paid ? 'paid' : 'unpaid'}">${item.paid ? 'Betalt' : 'Ikke betalt'}</span></div>
+              <button class="secondary tiny goto-btn">Åbn dato</button>
+            </div>
+            <div class="small">${formatDate(item.date)}</div>
+            <div class="small">Pris: <strong>${formatCurrency(item.price)}</strong> · Betalt: <strong>${formatCurrency(item.paidAmount)}</strong></div>
+            <div class="row"><div class="left">${item.friend ? '<span class="badge friend">Ven</span>' : ''}${item.member ? '<span class="badge member">Medlem</span>' : ''}</div></div>
+          `;
+          card.querySelector('.goto-btn').addEventListener('click', () => {
+            selectedDate = item.date;
+            currentMonth = new Date(item.date + 'T12:00:00');
+            currentMonth.setDate(1);
+            render();
+          });
+          wrapper.appendChild(card);
+        });
+        upcomingList.appendChild(wrapper);
+      });
+    }
+
+    function bookingCardMarkup(item, withEdit) {
+      const remaining = Math.max(0, Number(item.price || 0) - Number(item.paidAmount || 0));
+      return `
+        <div class="row">
+          <div class="left">
+            <strong>${escapeHtml(item.name)}</strong>
+            <span class="badge ${item.paid ? 'paid' : 'unpaid'}">${item.paid ? 'Betalt' : 'Ikke betalt'}</span>
+            ${item.friend ? '<span class="badge friend">Ven</span>' : ''}
+            ${item.member ? '<span class="badge member">Medlem</span>' : ''}
+          </div>
+          ${withEdit ? '<button class="secondary tiny edit-btn">Redigér</button>' : '<button class="secondary tiny open-date-btn">Åbn dato</button>'}
+        </div>
+        <div class="small">Dato: ${formatDate(item.date)}</div>
+        ${item.phone ? `<div class="small">Kontakt: ${escapeHtml(item.phone)}</div>` : ''}
+        <div class="small">Pris: <strong>${formatCurrency(item.price)}</strong> · Betalt: <strong>${formatCurrency(item.paidAmount)}</strong> · Rest: <strong>${formatCurrency(remaining)}</strong></div>
+        ${item.note ? `<div class="small muted">${escapeHtml(item.note).replace(/\n/g, '<br>')}</div>` : ''}
+      `;
+    }
+
+    function editBooking(id) {
+      const item = bookings.find(b => b.id === id);
+      if (!item) return;
+      editingId = id;
+      document.getElementById('bookingDate').value = item.date;
+      document.getElementById('name').value = item.name;
+      document.getElementById('phone').value = item.phone || '';
+      document.getElementById('note').value = item.note || '';
+      document.getElementById('price').value = item.price ?? '';
+      document.getElementById('paidAmount').value = item.paidAmount ?? '';
+      document.getElementById('paymentStatus').value = item.paid ? 'paid' : 'unpaid';
+      document.getElementById('friend').checked = !!item.friend;
+      document.getElementById('member').checked = !!item.member;
+      deleteBookingBtn.style.display = 'inline-block';
+    }
+
+    function resetForm(prefill = true) {
+      editingId = null;
+      bookingForm.reset();
+      document.getElementById('paymentStatus').value = 'auto';
+      deleteBookingBtn.style.display = 'none';
+      if (prefill) prefillFormForDate(selectedDate);
+    }
+
+    function prefillFormForDate(date) {
+      document.getElementById('bookingDate').value = date;
+    }
+
+    function bookingsForDate(date) {
+      return bookings.filter(b => b.date === date);
+    }
+
+    function filteredBookings(filterType) {
+      switch (filterType) {
+        case 'friends': return bookings.filter(b => b.friend);
+        case 'members': return bookings.filter(b => b.member);
+        case 'unpaid': return bookings.filter(b => !b.paid);
+        case 'paid': return bookings.filter(b => b.paid);
+        default: return bookings.slice();
+      }
+    }
+
+    function groupByMonth(items) {
+      const map = new Map();
+      items.forEach(item => {
+        const d = new Date(item.date + 'T12:00:00');
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            label: d.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }),
+            items: []
+          });
+        }
+        map.get(key).items.push(item);
+      });
+      return Array.from(map.values());
+    }
+
+    function renderPrintSheet() {
+      const today = toISODate(new Date());
+      const future = bookings.filter(b => b.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+      const rows = future.map(item => `
+        <tr>
+          <td>${escapeHtml(formatDate(item.date))}</td>
+          <td>${escapeHtml(item.name)}</td>
+          <td>${escapeHtml(item.phone || '')}</td>
+          <td>${item.friend ? 'Ja' : ''}</td>
+          <td>${item.member ? 'Ja' : ''}</td>
+          <td>${formatCurrency(item.price)}</td>
+          <td>${formatCurrency(item.paidAmount)}</td>
+          <td>${item.paid ? 'Betalt' : 'Ikke betalt'}</td>
+          <td>${escapeHtml(item.note || '')}</td>
+        </tr>
+      `).join('');
+      printSheet.innerHTML = `
+        <h1>Forsamlingshus bookingoversigt</h1>
+        <div>Udskrevet: ${new Date().toLocaleString('da-DK')}</div>
+        <h2>Kommende bookinger</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Dato</th>
+              <th>Navn</th>
+              <th>Kontakt</th>
+              <th>Ven</th>
+              <th>Medlem</th>
+              <th>Pris</th>
+              <th>Betalt</th>
+              <th>Status</th>
+              <th>Bemærkning</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="9">Ingen kommende bookinger</td></tr>'}</tbody>
+        </table>
+      `;
+    }
+
+    function loadBookings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('forsamlingshus-bookings-v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter(validBookingShape).map(normalizeBooking) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveBookings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+    }
+
+    function validBookingShape(b) {
+      return b && typeof b.id === 'string' && typeof b.date === 'string' && typeof b.name === 'string';
+    }
+
+    function normalizeBooking(b) {
+      const price = parseNumber(b.price);
+      const paidAmount = parseNumber(b.paidAmount);
+      const paid = typeof b.paid === 'boolean' ? b.paid : inferPaid(price, paidAmount);
+      return {
+        id: b.id,
+        date: b.date,
+        name: b.name || '',
+        phone: b.phone || '',
+        note: b.note || '',
+        price,
+        paidAmount,
+        paid,
+        friend: !!b.friend,
+        member: !!b.member,
+        updatedAt: b.updatedAt || new Date().toISOString()
+      };
+    }
+
+    function toISODate(date) {
+      const d = new Date(date);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function formatDate(iso) {
+      return new Date(iso + 'T12:00:00').toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function parseNumber(value) {
+      if (value === '' || value == null) return 0;
+      const n = Number(String(value).replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function inferPaid(price, paidAmount) {
+      if (price <= 0 && paidAmount <= 0) return false;
+      return paidAmount >= price && price > 0;
+    }
+
+    function formatCurrency(value) {
+      const n = Number(value || 0);
+      return new Intl.NumberFormat('da-DK', { style: 'currency', currency: 'DKK', maximumFractionDigits: 2 }).format(n);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
+    }
+
+    prefillFormForDate(selectedDate);
+    render();
+  </script>
+</body>
+</html>
